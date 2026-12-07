@@ -9,6 +9,12 @@ so a broken push could reach production unnoticed.
   install, `npm test`, `next build` on push and pull request to main.
 - `package.json` now carries the real version (0.1.3). It still said
   0.1.0 while the changelog was already at 0.1.2.
+- Fixed the new workflow failing on Node 20: the test script quoted its
+  glob, which node --test only expands from Node 22, and the age fallback
+  used AbortSignal.timeout, whose timer does not hold the event loop on
+  Node 20, so a hanging host-API call cancelled the test instead of
+  timing out. The script now lets the shell expand the glob, and the
+  fallback races the fetch against a ref'd timer.
 
 ## 0.1.2 — 2026-11-24
 
