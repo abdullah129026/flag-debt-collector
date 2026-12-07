@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 — 2026-12-07
+
+The repo had no CI: the 73 tests and the build only ran on a dev machine,
+so a broken push could reach production unnoticed.
+
+- Added a minimal GitHub Actions workflow (`.github/workflows/ci.yml`):
+  install, `npm test`, `next build` on push and pull request to main.
+- `package.json` now carries the real version (0.1.3). It still said
+  0.1.0 while the changelog was already at 0.1.2.
+
 ## 0.1.2 — 2026-11-24
 
 The first live scan proved the tarball pipeline could strand a scan: a
