@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.4 — 2026-12-08
+
+The Node 20 timeout fix from 0.1.3 only covered the age fallback: the
+repo size check and the repo metadata fetch still used
+AbortSignal.timeout, whose timer does not hold the event loop on Node
+20, so a hanging host-API call cancelled the test instead of timing
+out. On the metadata path the 3s cap is the only thing stopping a hung
+call from eating the tick's 10s budget.
+
+- One shared `fetchWithTimeout` in `lib/scan/fetch-timeout.js` races
+  the fetch against a ref'd timer. The age fallback, the size check,
+  and the metadata fetch all use it now.
+- Two hanging-fetch tests prove the fix: one for the size check, one
+  for the metadata fetch (via a download with no ref). Both fail on
+  the old code under Node 20 and pass on the new code.
+
 ## 0.1.3 — 2026-12-07
 
 The repo had no CI: the 73 tests and the build only ran on a dev machine,

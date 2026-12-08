@@ -201,6 +201,21 @@ test('downloadTarball names the failure: missing repo, host error, timeout', asy
   );
 });
 
+test('downloadTarball gives up on a hanging metadata call instead of hanging', async () => {
+  // No ref, so the metadata call runs first. The stub waits for its
+  // abort signal; the 3s timeout must fire and the download must fail
+  // instead of eating the tick budget. This takes ~3s by design.
+  const hanging = async (_url, { signal } = {}) => {
+    await new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    });
+  };
+  await assert.rejects(
+    downloadTarball({ host: 'github.com', owner: 'acme', repo: 'shop', fetchImpl: hanging }),
+    (e) => e.code === 'download_failed',
+  );
+});
+
 test('downloadTarball uses the GitLab archive endpoint', async () => {
   const { parent } = buildTree(TREE);
   try {

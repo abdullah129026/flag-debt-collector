@@ -53,3 +53,15 @@ test('checkRepoSize returns unknown when the api cannot answer', async () => {
   const r2 = await checkRepoSize({ host: 'github.com', owner: 'acme', repo: 'shop' }, stubFetch(500, {}));
   assert.deepEqual(r2, { ok: true, unknown: true });
 });
+
+test('checkRepoSize gives up on a hanging call instead of hanging', async () => {
+  // The stub waits for its abort signal; the 3s timeout must fire and
+  // the size must come back unknown. This takes ~3s by design.
+  const hanging = async (_url, { signal } = {}) => {
+    await new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    });
+  };
+  const r = await checkRepoSize({ host: 'github.com', owner: 'acme', repo: 'shop' }, hanging);
+  assert.deepEqual(r, { ok: true, unknown: true });
+});
