@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.5 — 2026-12-09
+
+Rollout data was merged into one map keyed by bare flag key, so when the
+same key existed in LaunchDarkly and ConfigCat in one repo, the second
+provider overwrote the first and finalize handed one flag the other
+provider's rollout (wrong winning value and percentage). Rollout entries
+are now keyed by `provider:key` in `fetchRollout` and looked up that way
+in `finalizeScan`. Two new tests prove it: a `fetchRollout` test with one
+shared key returning launched from LaunchDarkly and false from ConfigCat,
+and a `finalizeScan` test asserting each flag keeps its own provider's
+winning value. Both fail on the old code.
+
 ## 0.1.4 — 2026-12-08
 
 The Node 20 timeout fix from 0.1.3 only covered the age fallback: the
