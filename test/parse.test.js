@@ -83,6 +83,36 @@ test('unparseable file is recorded, not fatal', () => {
   assert.deepEqual(out.references, []);
 });
 
+test('namespace imports bind the SDK the same as default imports', () => {
+  // `import * as configcat` is ConfigCat's documented style; before the
+  // fix the namespace never bound, the factory call registered no client,
+  // and the flag was invisible to the scan.
+  const cc = `
+    import * as configcat from 'configcat-js';
+    const client = configcat.getClient('configcat-sdk-1/abc');
+    async function f() {
+      const v = await client.getValue('shared-key', false);
+      return v;
+    }
+  `;
+  assert.deepEqual(
+    parseFileContent(cc, 'src/cc.js', null).references.map((r) => `${r.key}|${r.provider}|${r.kind}`),
+    ['shared-key|configcat|sdk'],
+  );
+  const ld = `
+    import * as ld from 'launchdarkly-js-client-sdk';
+    const client = ld.initialize('client-side-id', { key: 'user-1' });
+    async function f() {
+      const v = await client.variation('shared-key', false);
+      return v;
+    }
+  `;
+  assert.deepEqual(
+    parseFileContent(ld, 'src/ld.js', null).references.map((r) => `${r.key}|${r.provider}|${r.kind}`),
+    ['shared-key|launchdarkly|sdk'],
+  );
+});
+
 test('name-only calls without an SDK import are not flags', () => {
   const code = `
     function variation(name) { return true; }
