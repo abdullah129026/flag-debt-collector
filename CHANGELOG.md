@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 — 2026-12-10
+
+- Fix: namespace imports did not bind the SDK. `import * as configcat` is ConfigCat's documented style, but only default imports registered a namespace, so the factory call never registered a client and every flag from that SDK was invisible to the scan. Namespace imports now bind like default imports. One new test covers ConfigCat and LaunchDarkly namespace imports.
+- Fix: age was keyed by the bare flag key, so a key shared by two providers merged their file ages (oldest created, newest changed) and both flags read as recently changed. Age is now keyed by `provider:key` in the tick and in `finalizeScan`, with a bare-key fallback for age-state written by a tick on the old code mid-deploy. One new tick test with a shared-key fixture proves it: the old LaunchDarkly flag goes stale while the recent ConfigCat flag stays watch. Both new tests fail on the old code.
+
 ## 0.1.5 — 2026-12-09
 
 Rollout data was merged into one map keyed by bare flag key, so when the

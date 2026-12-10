@@ -176,3 +176,41 @@ test('a scan stuck in cloning re-runs the fetch and finishes', async () => {
   // flags are the proof the fetch re-ran: without it there is no tarball,
   // no parse, and no flags.
 });
+
+// The host API stub for the shared-key fixture: the LaunchDarkly call
+// site lives in a file last touched 2025-01-10, the ConfigCat call site
+// in one touched 2026-12-01, so the two flags must get different ages.
+const sharedKeyFetch = async (url) => {
+  if (url.includes('/commits?path=')) {
+    const file = new URL(url).searchParams.get('path');
+    const date = file === 'src/old.js' ? '2025-01-10T10:00:00Z' : '2026-12-01T10:00:00Z';
+    return { status: 200, ok: true, json: async () => [{ commit: { committer: { date } } }] };
+  }
+  return { status: 200, ok: true, json: async () => ({ size: 100, default_branch: 'main' }) };
+};
+
+test('a key shared by two providers keeps each provider’s own age', async () => {
+  // Regression: age was keyed by the bare flag key, so the old
+  // LaunchDarkly call site and the recent ConfigCat call site merged
+  // into one age (oldest created, newest changed) and both flags read
+  // as recently changed. The old flag must go stale, the recent one stay
+  // watch.
+  const sharedDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fixture-shared-key');
+  const tarball = tarballOf(sharedDir, 'fixture-shared-key');
+  const store = memoryStore();
+  store.repos.set('repo-1', { id: 'repo-1', host: 'github.com', full_name: 'test/fixture-shared-key' });
+  store.scans.set('scan-1', {
+    id: 'scan-1', repo_id: 'repo-1', owner_id: null, status: 'queued',
+    progress: {}, caps: { max_mb: 100, max_files: 10000 }, claim_hash: 'x',
+  });
+  const result = await tick(store, {
+    fetchImpl: sharedKeyFetch,
+    budgetMs: 60000,
+    fetchAndExtract: (args) => fetchAndExtract({ ...args, downloadImpl: async () => tarball }),
+  });
+  assert.equal(result.status, 'done');
+  assert.equal(store.flags.length, 2);
+  const byId = new Map(store.flags.map((f) => [`${f.provider}:${f.key}`, f]));
+  assert.equal(byId.get('launchdarkly:shared-key').status, 'stale');
+  assert.equal(byId.get('configcat:shared-key').status, 'watch');
+});
