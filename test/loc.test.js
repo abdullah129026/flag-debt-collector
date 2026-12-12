@@ -54,3 +54,40 @@ test('countRemovedLines counts diff removals, not the header', () => {
   const diff = '--- a/x.js\n+++ b/x.js\n@@ -1,3 +1,2 @@\n context\n-removed\n+added\n';
   assert.equal(countRemovedLines(diff), 1);
 });
+
+test('guard polarity: negated logical, === false, and !! keep the live branch', () => {
+  const src = (body) => `
+import { useFlags } from 'launchdarkly-react-client-sdk';
+function A() {
+  const flags = useFlags();
+  ${body}
+}
+`;
+  const run = (body, winning) => {
+    const content = src(body);
+    const sites = parseFileContent(content, 'src/a.js', null).sites.filter((s) => s.key === 'new_ui');
+    return applyDeletions(content, sites, winning).newContent;
+  };
+
+  // !flag && renderOld() runs only while the flag is off.
+  let out = run('!flags.new_ui && renderOld();', true);
+  assert.equal(out.includes('renderOld'), false);
+  out = run('!flags.new_ui && renderOld();', false);
+  assert.equal(out.includes('renderOld();'), true);
+  assert.equal(out.includes('!flags.new_ui'), false);
+
+  // flag === false takes the first branch while the flag is off.
+  const cmp = 'if (flags.new_ui === false) { renderOld(); } else { renderNew(); }';
+  out = run(cmp, true);
+  assert.equal(out.includes('renderNew();'), true);
+  assert.equal(out.includes('renderOld'), false);
+  out = run(cmp, false);
+  assert.equal(out.includes('renderOld();'), true);
+  assert.equal(out.includes('renderNew'), false);
+
+  // !!flag is a truthy test.
+  const dbl = 'if (!!flags.new_ui) { renderNew(); } else { renderOld(); }';
+  out = run(dbl, true);
+  assert.equal(out.includes('renderNew();'), true);
+  assert.equal(out.includes('renderOld'), false);
+});

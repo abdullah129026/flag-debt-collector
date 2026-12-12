@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 — 2026-12-12
+
+- Fix guard polarity inverted in deletion diffs: `!flag && renderOld()`, `if (flag === false) ... else ...`, and `if (!!flag) ... else ...` all kept the branch that never runs and deleted the live one, so the suggested cleanup flipped behavior. The logical site now records the right side as the lose branch when the test is negated (and `applyDeletions` consults it), `!` toggles polarity instead of setting it, and boolean-literal comparisons (`=== false`, `!== true`, and friends) flip win/lose. One new test covers all three shapes at both winning values; it fails on the old code.
+
 ## 0.1.6 — 2026-12-10
 
 - Fix: namespace imports did not bind the SDK. `import * as configcat` is ConfigCat's documented style, but only default imports registered a namespace, so the factory call never registered a client and every flag from that SDK was invisible to the scan. Namespace imports now bind like default imports. One new test covers ConfigCat and LaunchDarkly namespace imports.
