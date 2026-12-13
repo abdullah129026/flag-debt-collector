@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 - 2026-12-13
+
+- Fix unknown-winning "up to N" LOC counting only the largest single file: `upToLoc` kept the maximum lines removed across all files instead of summing them, so a flag guarded in several files understated its deletable LOC (the common case, since flags without provider data always take this path). It now totals removals across files under winning=true and winning=false separately and takes the larger total, since the winning value is global to the flag. One new test covers the two-file sum and the opposite-guard case that must not sum per-file maxima; it fails on the old code.
+
 ## 0.1.7 — 2026-12-12
 
 - Fix guard polarity inverted in deletion diffs: `!flag && renderOld()`, `if (flag === false) ... else ...`, and `if (!!flag) ... else ...` all kept the branch that never runs and deleted the live one, so the suggested cleanup flipped behavior. The logical site now records the right side as the lose branch when the test is negated (and `applyDeletions` consults it), `!` toggles polarity instead of setting it, and boolean-literal comparisons (`=== false`, `!== true`, and friends) flip win/lose. One new test covers all three shapes at both winning values; it fails on the old code.
