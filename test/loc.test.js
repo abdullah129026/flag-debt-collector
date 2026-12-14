@@ -91,3 +91,33 @@ function A() {
   assert.equal(out.includes('renderNew();'), true);
   assert.equal(out.includes('renderOld'), false);
 });
+
+test('else-if chain and non-block branch survive the deletion splice', () => {
+  const src = (body) => `
+import { useFlags } from 'launchdarkly-react-client-sdk';
+function A() {
+  const flags = useFlags();
+  ${body}
+}
+`;
+  const run = (body, winning) => {
+    const content = src(body);
+    const sites = parseFileContent(content, 'src/a.js', null).sites.filter((s) => s.key === 'new_ui');
+    assert.ok(sites.length > 0, 'site detected');
+    return applyDeletions(content, sites, winning).newContent;
+  };
+
+  // Winning false: the else-if chain is the live code and stays whole.
+  let out = run(
+    'if (flags.new_ui) { renderNew(); } else if (other) { renderMid(); } else { renderOld(); }',
+    false
+  );
+  assert.equal(out.includes('if (other) { renderMid(); } else { renderOld(); }'), true);
+  assert.equal(out.includes('renderNew'), false);
+
+  // Winning true with a single-statement branch holding an object literal:
+  // the statement is kept verbatim, not unwrapped to the object's innards.
+  out = run('if (flags.new_ui) render({ a: 1 }); else renderOld();', true);
+  assert.equal(out.includes('render({ a: 1 });'), true);
+  assert.equal(out.includes('renderOld'), false);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 - 2026-12-14
+
+- Fix deletion diffs mangling else-if chains and non-block branches: the splice unwrapped everything between the first `{` and last `}` of the kept branch, so `else if (other) { renderMid(); } else { renderOld(); }` came out as broken fragments and `render({ a: 1 });` came out as `a: 1`. The suggested cleanup would not apply, and the LOC count came from the same mangled splice. A branch is now unwrapped only when its text actually is a block; single statements and else-if chains pass through whole. One new test covers both shapes; it fails on the old code.
+
 ## 0.1.8 - 2026-12-13
 
 - Fix unknown-winning "up to N" LOC counting only the largest single file: `upToLoc` kept the maximum lines removed across all files instead of summing them, so a flag guarded in several files understated its deletable LOC (the common case, since flags without provider data always take this path). It now totals removals across files under winning=true and winning=false separately and takes the larger total, since the winning value is global to the flag. One new test covers the two-file sum and the opposite-guard case that must not sum per-file maxima; it fails on the old code.
