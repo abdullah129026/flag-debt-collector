@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.10 - 2026-12-15
+
+- Fix every GitLab scan failing as not found before downloading: the tick built the size-check argument without `fullName`, but the GitLab branch of `checkRepoSize` builds the project path from `parsed.fullName`, so the request went to `projects/undefined`, GitLab 404ed, and the scan failed with "No repo at that URL" before the tarball download was attempted. GitHub was unaffected (that branch uses owner/repo), and no test exercised a GitLab tick. The tick now passes the repo row's `full_name`. One new end-to-end tick test scans a GitLab repo against a stub that only serves the encoded project path; it fails on the old code.
+
 ## 0.1.9 - 2026-12-14
 
 - Fix deletion diffs mangling else-if chains and non-block branches: the splice unwrapped everything between the first `{` and last `}` of the kept branch, so `else if (other) { renderMid(); } else { renderOld(); }` came out as broken fragments and `render({ a: 1 });` came out as `a: 1`. The suggested cleanup would not apply, and the LOC count came from the same mangled splice. A branch is now unwrapped only when its text actually is a block; single statements and else-if chains pass through whole. One new test covers both shapes; it fails on the old code.

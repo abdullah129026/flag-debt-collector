@@ -214,3 +214,33 @@ test('a key shared by two providers keeps each provider’s own age', async () =
   assert.equal(byId.get('launchdarkly:shared-key').status, 'stale');
   assert.equal(byId.get('configcat:shared-key').status, 'watch');
 });
+
+test('one tick scans a gitlab repo end to end', async () => {
+  const tarball = tarballOf(fixtureDir, 'fixture-a');
+  const store = memoryStore();
+  store.repos.set('repo-1', { id: 'repo-1', host: 'gitlab.com', full_name: 'acme/fixture-a' });
+  store.scans.set('scan-1', {
+    id: 'scan-1', repo_id: 'repo-1', owner_id: null, status: 'queued',
+    progress: {}, caps: { max_mb: 100, max_files: 10000 }, claim_hash: 'x',
+  });
+  const seen = [];
+  const gitlabFetch = async (url) => {
+    seen.push(url);
+    if (url.includes('/repository/commits?path=')) {
+      return { status: 200, ok: true, json: async () => [{ committed_date: '2025-01-10T10:00:00Z' }] };
+    }
+    // GitLab only serves the project under its encoded full path.
+    if (url === 'https://gitlab.com/api/v4/projects/acme%2Ffixture-a') {
+      return { status: 200, ok: true, json: async () => ({ default_branch: 'main', statistics: { repository_size: 1024 * 1024 } }) };
+    }
+    return { status: 404, ok: false, json: async () => ({}) };
+  };
+  const result = await tick(store, {
+    fetchImpl: gitlabFetch,
+    budgetMs: 60000,
+    fetchAndExtract: (args) => fetchAndExtract({ ...args, downloadImpl: async () => tarball }),
+  });
+  assert.equal(result.status, 'done', JSON.stringify(result));
+  assert.equal(seen[0], 'https://gitlab.com/api/v4/projects/acme%2Ffixture-a');
+  assert.equal(store.flags.length, 9);
+});
