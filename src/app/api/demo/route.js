@@ -5,6 +5,7 @@
 import { json, unconfigured, internal } from '@/lib/http';
 import { service } from '@/lib/supabase';
 import { latestDoneScan, headlineCounts } from '@/lib/db-api';
+import { selectAll } from '@/lib/paged';
 import { logError } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
@@ -26,10 +27,8 @@ export async function GET() {
     for (const repo of repos || []) {
       const scan = await latestDoneScan(sb, repo.id);
       if (!scan) continue;
-      const { data: flags, error: flagError } = await sb
-        .from('flags')
-        .select('status, confidence, deletable_loc, loc_up_to')
-        .eq('scan_id', scan.id);
+      const { data: flags, error: flagError } = await selectAll(() =>
+        sb.from('flags').select('status, confidence, deletable_loc, loc_up_to').eq('scan_id', scan.id).order('id'));
       if (flagError) throw flagError;
       return json({ scan_id: scan.id, repo: DEMO_FULL_NAME, finished_at: scan.finished_at, ...headlineCounts(flags) });
     }

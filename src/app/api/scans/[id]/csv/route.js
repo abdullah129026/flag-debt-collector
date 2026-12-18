@@ -4,6 +4,7 @@ import { sessionUserId, readClaims } from '@/lib/auth';
 import { isUuid } from '@/lib/validate';
 import { getScanWithRepo, scanIsOwner } from '@/lib/db-api';
 import { toCsv } from '@/lib/csv';
+import { selectAll } from '@/lib/paged';
 import { log, logError } from '@/lib/log';
 
 // GET /api/scans/[id]/csv — owner only. Flag names, ages, rollout, call-site
@@ -27,11 +28,13 @@ export async function GET(request, { params }) {
   const claims = readClaims(request);
   if (!scanIsOwner(scan, ownerId, claims)) return notFound('No scan at this link. Check the URL.');
 
-  const { data: flags } = await sb
-    .from('flags')
-    .select('key, provider, kind, status, confidence, created_at_git, last_changed_at, rollout_pct, rollout_source, references_count, deletable_loc, loc_up_to')
-    .eq('scan_id', id)
-    .order('key');
+  const { data: flags } = await selectAll(() =>
+    sb
+      .from('flags')
+      .select('key, provider, kind, status, confidence, created_at_git, last_changed_at, rollout_pct, rollout_source, references_count, deletable_loc, loc_up_to')
+      .eq('scan_id', id)
+      .order('key')
+      .order('id'));
   const rows = (flags || []).map((f) => [
     f.key,
     f.provider,

@@ -3,6 +3,7 @@ import { service } from '@/lib/supabase';
 import { sessionUserId, readClaims } from '@/lib/auth';
 import { isUuid } from '@/lib/validate';
 import { getScanWithRepo, scanIsOwner } from '@/lib/db-api';
+import { selectAll, selectInChunks } from '@/lib/paged';
 import { logError } from '@/lib/log';
 
 const STATUS_RANK = { deletable: 0, stale: 1, watch: 2, active: 3, ignored: 4, removed: 5 };
@@ -33,16 +34,18 @@ export async function GET(request, { params }) {
     return json({ scan: { id: scan.id, status: scan.status, progress: scan.progress }, flags: [], is_owner: isOwner });
   }
 
-  const { data: flagRows, error: flagError } = await sb.from('flags').select('*').eq('scan_id', id).limit(500);
+  const { data: flagRows, error: flagError } = await sb.from('flags').select('*').eq('scan_id', id).order('deletable_loc', { ascending: false }).order('id').limit(500);
   if (flagError) {
     logError('scan_flags.list_failed', flagError, { scan_id: id });
     return internal();
   }
   const flagIds = (flagRows || []).map((f) => f.id);
   const { data: refRows } = flagIds.length > 0
-    ? await sb.from('references').select('flag_id, file_path, line, column, kind').in('flag_id', flagIds)
+    ? await selectInChunks(flagIds, (chunk) =>
+        sb.from('references').select('flag_id, file_path, line, column, kind').in('flag_id', chunk).order('id'))
     : { data: [] };
-  const { data: unresolved } = await sb.from('unresolved_references').select('file_path, line, reason').eq('scan_id', id);
+  const { data: unresolved } = await selectAll(() =>
+    sb.from('unresolved_references').select('file_path, line, reason').eq('scan_id', id).order('id'));
 
   const refsByFlag = new Map();
   for (const r of refRows || []) {

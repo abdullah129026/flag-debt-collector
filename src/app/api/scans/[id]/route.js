@@ -3,6 +3,7 @@ import { service } from '@/lib/supabase';
 import { sessionUserId, readClaims } from '@/lib/auth';
 import { isUuid, sha256 } from '@/lib/validate';
 import { headlineCounts } from '@/lib/db-api';
+import { selectAll } from '@/lib/paged';
 import { logError } from '@/lib/log';
 
 // GET /api/scans/[id] — scan status + progress + headline counts. Public
@@ -40,10 +41,8 @@ export async function GET(request, { params }) {
 
   let counts = null;
   if (scan.status === 'done') {
-    const { data: flags } = await sb
-      .from('flags')
-      .select('status, confidence, deletable_loc, loc_up_to')
-      .eq('scan_id', id);
+    const { data: flags } = await selectAll(() =>
+      sb.from('flags').select('status, confidence, deletable_loc, loc_up_to').eq('scan_id', id).order('id'));
     const rows = flags || [];
     counts = headlineCounts(rows);
   }

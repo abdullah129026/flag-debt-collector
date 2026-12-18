@@ -1,6 +1,7 @@
 import { json, err, unconfigured, internal } from '@/lib/http';
 import { service } from '@/lib/supabase';
 import { log, logError } from '@/lib/log';
+import { selectAll } from '@/lib/paged';
 import { timingSafeEqual } from 'node:crypto';
 
 // GET /api/cron/purge — retention purge. Anonymous scans older than 30 days
@@ -25,12 +26,14 @@ export async function GET(request) {
   if (!sb) return unconfigured();
   try {
     const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: old, error } = await sb
-      .from('scans')
-      .select('id, repo_id, created_at')
-      .is('owner_id', null)
-      .lt('created_at', cutoff)
-      .order('created_at', { ascending: false });
+    const { data: old, error } = await selectAll(() =>
+      sb
+        .from('scans')
+        .select('id, repo_id, created_at')
+        .is('owner_id', null)
+        .lt('created_at', cutoff)
+        .order('created_at', { ascending: false })
+        .order('id'));
     if (error) throw error;
     const keep = new Set();
     const toDelete = [];

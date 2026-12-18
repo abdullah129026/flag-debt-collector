@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.11 - 2026-12-18
+
+- Fix reads silently truncating at PostgREST's 1000-row cap: a scan can hold far more than 1000 flags (the cap is 10,000 files), but every unbounded select returned only the first 1000 rows with no error. Headline counts, the CSV export, repo summary, and demo counts read a subset; worse, finalize read previous-scan flags and repo user state through the same cap, so ignored and marked-removed flags past row 1000 stopped carrying forward, and a capped insert response could drop references for flags past the cap. All unbounded reads now page with `range()` under a stable order (`lib/paged.js`), `.in()` lists are chunked and paged, and bulk flag/reference inserts go in chunks of 500. The flag table's documented 500-row bound now orders by deletable LOC instead of returning an arbitrary 500. Six new tests against a cap-enforcing stub; they fail on the old code.
+
 ## 0.1.10 - 2026-12-15
 
 - Fix every GitLab scan failing as not found before downloading: the tick built the size-check argument without `fullName`, but the GitLab branch of `checkRepoSize` builds the project path from `parsed.fullName`, so the request went to `projects/undefined`, GitLab 404ed, and the scan failed with "No repo at that URL" before the tarball download was attempted. GitHub was unaffected (that branch uses owner/repo), and no test exercised a GitLab tick. The tick now passes the repo row's `full_name`. One new end-to-end tick test scans a GitLab repo against a stub that only serves the encoded project path; it fails on the old code.

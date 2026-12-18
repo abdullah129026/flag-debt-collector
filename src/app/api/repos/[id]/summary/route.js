@@ -2,6 +2,7 @@ import { json, unauthorized, unconfigured, internal, notFound } from '@/lib/http
 import { service } from '@/lib/supabase';
 import { sessionUserId } from '@/lib/auth';
 import { logError } from '@/lib/log';
+import { selectAll } from '@/lib/paged';
 
 // GET /api/repos/[id]/summary — the dashboard counts row in one call.
 // The flags endpoint serves one scan only, so the cumulative counts (flags
@@ -26,11 +27,13 @@ export async function GET(request, { params }) {
   }
   if (!repo || repo.owner_id !== ownerId) return notFound('That repo no longer exists.');
 
-  const { data: scans } = await sb
-    .from('scans')
-    .select('id, status, created_at, finished_at')
-    .eq('repo_id', id)
-    .order('created_at', { ascending: false });
+  const { data: scans } = await selectAll(() =>
+    sb
+      .from('scans')
+      .select('id, status, created_at, finished_at')
+      .eq('repo_id', id)
+      .order('created_at', { ascending: false })
+      .order('id'));
   const done = (scans || []).filter((s) => s.status === 'done');
   const latest = done[0] || null;
   const previous = done[1] || null;
@@ -42,10 +45,8 @@ export async function GET(request, { params }) {
   let deletableLocNow = 0;
   let flagsTotal = 0;
   if (latest) {
-    const { data: latestFlags } = await sb
-      .from('flags')
-      .select('key, provider, status, confidence, deletable_loc, loc_up_to')
-      .eq('scan_id', latest.id);
+    const { data: latestFlags } = await selectAll(() =>
+      sb.from('flags').select('key, provider, status, confidence, deletable_loc, loc_up_to').eq('scan_id', latest.id).order('id'));
     const rows = latestFlags || [];
     flagsTotal = rows.length;
     const removed = rows.filter((f) => f.status === 'removed');
@@ -55,10 +56,8 @@ export async function GET(request, { params }) {
       .filter((f) => !f.loc_up_to && (f.confidence === 'definite' || f.confidence === 'likely') && f.status !== 'ignored' && f.status !== 'removed')
       .reduce((sum, f) => sum + (f.deletable_loc || 0), 0);
     if (removed.length > 0 && previous) {
-      const { data: prevFlags } = await sb
-        .from('flags')
-        .select('key, provider, deletable_loc')
-        .eq('scan_id', previous.id);
+      const { data: prevFlags } = await selectAll(() =>
+        sb.from('flags').select('key, provider, deletable_loc').eq('scan_id', previous.id).order('id'));
       const prevByKey = new Map((prevFlags || []).map((f) => [`${f.provider}:${f.key}`, f.deletable_loc || 0]));
       removedLoc = removed.reduce((sum, f) => sum + (prevByKey.get(`${f.provider}:${f.key}`) || 0), 0);
     }
