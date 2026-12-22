@@ -12,6 +12,7 @@ import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { MinimalTop, SiteFooter } from '@/src/components/Chrome';
 import { browserClient } from '@/lib/supabase';
+import { safeNextPath } from '@/lib/next-path';
 
 function isEmail(value) {
   return /^\S+@\S+\.\S+$/.test(value);
@@ -29,8 +30,7 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('error') === 'expired') setExpired(true);
-    const dest = params.get('next');
-    if (dest && dest.startsWith('/')) setNext(dest);
+    setNext(safeNextPath(params.get('next')));
     try {
       const last = localStorage.getItem('fdc_last_email');
       if (last) setEmail(last);

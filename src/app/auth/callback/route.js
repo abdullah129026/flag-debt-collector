@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { serverClient, service } from '@/lib/supabase';
 import { readClaims, claimCookieValue } from '@/lib/auth';
 import { sha256 } from '@/lib/validate';
+import { safeNextPath } from '@/lib/next-path';
 import { log, logError } from '@/lib/log';
 
 // Magic-link callback: exchanges the code for a session, attaches every
@@ -11,7 +12,7 @@ import { log, logError } from '@/lib/log';
 export async function GET(request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
-  const next = url.searchParams.get('next') || '/dashboard';
+  const next = safeNextPath(url.searchParams.get('next'));
   const login = new URL('/login', url.origin);
   if (!code) {
     login.searchParams.set('error', 'expired');
@@ -20,7 +21,7 @@ export async function GET(request) {
 
   // Build the redirect response first: the session cookies the exchange
   // sets must land on it, or the sign-in is lost.
-  const dest = new URL(next.startsWith('/') ? next : '/dashboard', url.origin);
+  const dest = new URL(next, url.origin);
   const response = NextResponse.redirect(dest);
   const sb = serverClient(request, response);
   if (!sb) {

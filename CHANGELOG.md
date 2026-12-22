@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12 - 2026-12-22
+
+- Fix an open redirect after sign-in: the login page and the auth callback both accepted any `next` destination starting with `/`, so `next=//evil.example` sent a freshly signed-in user off-site, and the backslash and tab/CR/LF spellings (`/\evil.example`, `/<tab>/evil.example`) resolved the same way because URL parsing treats backslash as a slash and strips those control characters. Both call sites now share `safeNextPath` (`lib/next-path.js`), which only passes a plain same-site path and falls back to `/dashboard` otherwise. Three new tests cover the kept paths, the rejected spellings, and that the result never leaves the origin; they fail on the old code.
+
 ## 0.1.11 - 2026-12-18
 
 - Fix reads silently truncating at PostgREST's 1000-row cap: a scan can hold far more than 1000 flags (the cap is 10,000 files), but every unbounded select returned only the first 1000 rows with no error. Headline counts, the CSV export, repo summary, and demo counts read a subset; worse, finalize read previous-scan flags and repo user state through the same cap, so ignored and marked-removed flags past row 1000 stopped carrying forward, and a capped insert response could drop references for flags past the cap. All unbounded reads now page with `range()` under a stable order (`lib/paged.js`), `.in()` lists are chunked and paged, and bulk flag/reference inserts go in chunks of 500. The flag table's documented 500-row bound now orders by deletable LOC instead of returning an arbitrary 500. Six new tests against a cap-enforcing stub; they fail on the old code.
