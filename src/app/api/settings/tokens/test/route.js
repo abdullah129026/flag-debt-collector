@@ -2,6 +2,7 @@ import { json, err, unauthorized, unconfigured, internal } from '@/lib/http';
 import { service } from '@/lib/supabase';
 import { sessionUserId } from '@/lib/auth';
 import { logError } from '@/lib/log';
+import { fetchWithTimeout } from '@/lib/scan/fetch-timeout';
 
 // POST /api/settings/tokens/test — test a provider connection with the token
 // the user just pasted (not the stored one). LaunchDarkly only in v1:
@@ -34,7 +35,7 @@ export async function POST(request) {
   const envKey = (settings && settings.ld_env_key) || 'production';
   let res;
   try {
-    res = await fetch(`https://app.launchdarkly.com/api/v2/flag-statuses/${encodeURIComponent(projectKey)}/${encodeURIComponent(envKey)}`, {
+    res = await fetchWithTimeout(fetch, `https://app.launchdarkly.com/api/v2/flag-statuses/${encodeURIComponent(projectKey)}/${encodeURIComponent(envKey)}`, {
       headers: { Authorization: body.token.trim() },
     });
   } catch (e) {
