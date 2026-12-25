@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { serverClient, service } from '@/lib/supabase';
 import { readClaims, claimCookieValue } from '@/lib/auth';
-import { sha256 } from '@/lib/validate';
+import { attachClaims } from '@/lib/db-api';
 import { safeNextPath } from '@/lib/next-path';
 import { log, logError } from '@/lib/log';
 
@@ -38,29 +38,19 @@ export async function GET(request) {
 
   const userId = data.user.id;
   const claims = readClaims(request);
-  const scanIds = Object.keys(claims);
-  if (scanIds.length > 0) {
+  let attached = 0;
+  if (Object.keys(claims).length > 0) {
     const svc = service();
     if (svc) {
-      for (const scanId of scanIds) {
-        const { error: attachError } = await svc
-          .from('scans')
-          .update({ owner_id: userId })
-          .eq('id', scanId)
-          .eq('claim_hash', sha256(claims[scanId]))
-          .is('owner_id', null);
-        if (attachError) logError('auth.claim_attach_failed', attachError, { scan_id: scanId });
-      }
-      // Repos owned by those scans follow the scans.
-      const { data: scanRows } = await svc.from('scans').select('repo_id').in('id', scanIds);
-      const repoIds = [...new Set((scanRows || []).map((r) => r.repo_id).filter(Boolean))];
-      if (repoIds.length > 0) {
-        await svc.from('repos').update({ owner_id: userId }).in('id', repoIds).is('owner_id', null);
+      const result = await attachClaims(svc, userId, claims);
+      attached = result.attached;
+      for (const { scan_id, error: attachError } of result.errors) {
+        logError('auth.claim_attach_failed', attachError, { scan_id });
       }
     }
   }
 
-  log('auth.callback_ok', { scans_attached: scanIds.length });
+  log('auth.callback_ok', { scans_attached: attached });
   // Keep the claim cookie: the public report still needs it for owner actions.
   response.cookies.set('fdc_claims', claimCookieValue(claims), {
     httpOnly: true,
